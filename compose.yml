@@ -1,0 +1,17 @@
+# Local run of the production image: docker compose up --build  ->  http://localhost:8080
+services:
+  mock-market:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      FINNHUB_API_KEY: ${FINNHUB_API_KEY:-}
+      MM_COOKIE_SECURE: "0"
+    volumes:
+      - data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+volumes:
+  data:

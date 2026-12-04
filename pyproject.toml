@@ -1,0 +1,49 @@
+[project]
+name = "mock-market"
+version = "0.1.0"
+description = "Paper trading with live stock and crypto prices and an imaginary wallet"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "argon2-cffi>=23.1",
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "tzdata>=2024.1",
+    "uvicorn>=0.32",
+    "websockets>=13.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mock_market"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["frontend"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

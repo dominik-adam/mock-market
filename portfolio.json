@@ -1,0 +1,16 @@
+{
+  "slug": "mock-market",
+  "title": "mock-market",
+  "tagline": "Paper trading at live stock and crypto prices with $100,000 of imaginary money",
+  "status": "live",
+  "stack": ["Python", "FastAPI", "SQLite", "SSE", "React", "TypeScript"],
+  "demo_url": "https://trade.dominikadam.sk",
+  "repo_url": "https://github.com/dominik-adam/mock-market",
+  "status_key": "mock-market",
+  "headline_metric": {
+    "label": "Live assets",
+    "value": "40",
+    "detail": "15 crypto + 25 US stocks, streamed to every browser over one upstream connection each"
+  },
+  "order": 5
+}

@@ -7,6 +7,8 @@ leaderboard shows who's doing best.
 
 > **Live:** [trade.dominikadam.sk](https://trade.dominikadam.sk)
 
+![Markets page: live prices and 24 h changes for crypto and US stocks](docs/screenshot.jpg)
+
 ## What you can do
 
 - **Live prices:** crypto updates every second, US stocks on every trade while the market is open.
@@ -75,7 +77,8 @@ flowchart LR
 | | |
 |---|---|
 | Tests | 35 backend (pytest), 4 frontend (Vitest) |
-| Container RAM on the VPS | TBD (measured after launch) |
+| Container RAM on the VPS | 45 MB of the 256 MB limit (40 live feeds, `docker stats`, 2026-12-05) |
+| Image size | 72 MB (Alpine, arm64) |
 
 Tests cover the trading rules (fees, amount buys, average cost, reservations, overselling), the feed
 parsers, the price hub (stale ticks, coalesced fan-out, minute bars) and the API end to end (sign-up,

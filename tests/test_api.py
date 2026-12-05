@@ -131,7 +131,8 @@ def test_leaderboard_history_reset(client: TestClient, hub: PriceHub) -> None:
     client.post("/api/orders", json={"symbol": "AAPL", "side": "buy", "amount": "50000"})
     hub.update("BTC", D("60000"), 3000.0)
     leaders = client.get("/api/leaderboard").json()["leaders"]
-    assert [x["username"] for x in leaders] == ["alice", "bob"]
+    assert [x["username"] for x in leaders if not x["is_bot"]] == ["alice", "bob"]
+    assert sum(x["is_bot"] for x in leaders) == 21  # bots are listed even before their first trade
     assert len(client.get("/api/history").json()["points"]) >= 2
     client.post("/api/reset")
     p = client.get("/api/portfolio").json()

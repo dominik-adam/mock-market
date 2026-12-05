@@ -69,6 +69,7 @@ export interface Trade {
   total: string;
   ts: string;
   type: "market" | "limit";
+  note?: string | null;
 }
 
 export interface ClosedOrder {
@@ -82,9 +83,45 @@ export interface ClosedOrder {
   closed_at: string | null;
 }
 
+export interface BotMeta {
+  key: string;
+  name: string;
+  emoji: string;
+  color: string;
+  style: string;
+  tagline: string;
+}
+
+export interface BotSummary extends BotMeta {
+  equity: string;
+  return_pct: number;
+  cash_pct: number;
+  holdings: { symbol: string; pct: number }[];
+  trades: number;
+  status: string;
+  last_run: string | null;
+}
+
+export interface BotDetail extends BotMeta {
+  rules: string[];
+  why: string;
+  risks: string;
+  source: string;
+  universe: string[];
+  every_s: number;
+  status: string;
+  last_run: string | null;
+  portfolio: Omit<Portfolio, "username">;
+  history: { ts: string; equity: string }[];
+  trades: Trade[];
+  orders: ClosedOrder[];
+}
+
 export interface Leader {
   rank: number;
   username: string;
+  is_bot: boolean;
+  bot: BotMeta | null;
   equity: string;
   return_pct: number;
   trades: number;
@@ -167,5 +204,7 @@ export const api = {
     ),
   cancel: (id: number) => request<{ ok: boolean }>("DELETE", `/api/orders/${id}`),
   reset: () => request<{ ok: boolean }>("POST", "/api/reset"),
+  bots: () => request<{ bots: BotSummary[]; stock_history: boolean }>("GET", "/api/bots"),
+  bot: (key: string) => request<BotDetail>("GET", `/api/bots/${encodeURIComponent(key)}`),
   leaderboard: () => request<{ leaders: Leader[] }>("GET", "/api/leaderboard"),
 };

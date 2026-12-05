@@ -822,3 +822,159 @@ td .chg.down {
   padding: 0.35rem 0.6rem;
   cursor: pointer;
 }
+
+/* Bots */
+.lead {
+  max-width: 52rem;
+  line-height: 1.55;
+}
+.notice {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  background: var(--card);
+}
+.bot-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 30%;
+  border: 2px solid;
+  line-height: 1;
+}
+.bot-tag {
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  vertical-align: middle;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.bot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.bot-card {
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-top: 4px solid;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.bot-card:hover,
+.bot-card:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+}
+.bot-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.bot-head > div:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  flex: 1;
+}
+.bot-ret {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-weight: 700;
+}
+.tagline {
+  margin: 0;
+  line-height: 1.4;
+}
+.alloc {
+  display: flex;
+  height: 6px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--line);
+  gap: 2px;
+}
+.alloc span:nth-child(2) {
+  opacity: 0.75;
+}
+.alloc span:nth-child(3) {
+  opacity: 0.55;
+}
+.alloc span:nth-child(4) {
+  opacity: 0.4;
+}
+.holdings-line {
+  margin: 0;
+}
+.bot-card .status {
+  margin: 0;
+  color: var(--muted);
+  font-style: italic;
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
+}
+.bot-hero {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  border-left: 5px solid var(--bot);
+  margin-top: 0.6rem;
+}
+.bot-hero h1 {
+  margin: 0 0 0.35rem;
+}
+.thinking {
+  border-left: 3px solid var(--bot);
+}
+.thinking p {
+  margin: 0.25rem 0 0;
+  font-size: 1.05rem;
+}
+.strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1rem;
+}
+.strategy-grid .card {
+  margin: 0;
+}
+.strategy-grid h2 + p {
+  line-height: 1.55;
+}
+.rules {
+  padding-left: 1.2rem;
+  line-height: 1.6;
+}
+.reason {
+  max-width: 22rem;
+  color: var(--muted);
+}
+.trader {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.human-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--line);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+.bot-head .tag,
+.bot-hero .tag {
+  margin-left: 0;
+}

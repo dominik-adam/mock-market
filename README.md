@@ -4,7 +4,7 @@ Trade the real market with fake money. Sign up with just a username, get **$100,
 cash**, and buy or sell 16 cryptocurrencies, 23 US stocks and 7 ETFs (S&P 500, Nasdaq-100, Dow, gold…) at
 **live prices**. Use market orders or
 limit orders ("buy BTC if it drops to $40,000"). Your wallet is still there next time, and a
-leaderboard shows who's doing best.
+leaderboard shows who's doing best, against **21 trading bots** that play with their own $100,000.
 
 > **Live:** [trade.dominikadam.sk](https://trade.dominikadam.sk)
 
@@ -22,10 +22,33 @@ leaderboard shows who's doing best.
 - **Portfolio:** holdings with average cost and live P&L, the wallet's value over time, open orders,
   trade history. You can reset to $100,000 or delete the account.
 - **Charts:** candles for 1 m / 15 m / 1 h / 1 d that keep updating live.
-- **Leaderboard:** ranked by return at live prices.
+- **Leaderboard:** ranked by return at live prices, humans and bots together (filter either).
+- **21 trading bots**, each with a public page: its rules, why it should work, what can go wrong, its
+  holdings, value chart and every trade with the reason it made it.
 - **Your currency:** show everything in USD, EUR, CZK, GBP, CHF, PLN, JPY, CAD or AUD at the daily
   ECB rate. Wallets stay in USD, so switching never changes what you own
   ([ADR 0002](docs/decisions/0002-display-currencies.md)).
+
+## The bots
+
+Twenty strategies from published trading research, deliberately different from each other, plus one
+hamster. They trade by the same rules and fees as humans, long only, and never trade stocks while the
+US market is closed ([ADR 0003](docs/decisions/0003-trading-bots.md)).
+
+| Style | Bots |
+|---|---|
+| Passive benchmarks | 🧘 Index Monk (VOO buy and hold), 💎 Diamond Hands (60/40 BTC/ETH), 📅 Steady Stacker (daily DCA), ⚖️ The Rebalancer (40/20/20/20 with drift bands) |
+| Trend following | 🐢 The Turtle (Donchian breakouts, ATR sizing), ✨ Golden Cross (50/200-day), 📈 Faber Timer (10-month SMA), 🌊 Trend Surfer (time-series momentum, vol-scaled), 📡 MACD Crosser (4h), 🏔️ Breakout Hunter (7-day highs, trailing stop) |
+| Momentum | 🚀 Momentum Rotator (weekly top-3 coins), 🥊 Dual Momentum (SPY/QQQ/IWM or gold) |
+| Mean reversion | 🎯 RSI Sniper (RSI(2) dips above the 200-day), 🎈 Band Bouncer (Bollinger), 🛒 Dip Buyer (−3% stock days), 🔄 The Contrarian (24h losers) |
+| Market making | 🕸️ Grid Weaver (limit-order grid on BTC/ETH) |
+| Risk-based | 🛡️ Risk Parity (inverse volatility), 🎚️ Vol Target (15% volatility target) |
+| Sentiment | 😱 Fear & Greed (alternative.me index) |
+| Chaos | 🐹 Peanut the Hamster (random, the control group) |
+
+Each strategy is a pure function `decide(context) -> actions`, tested on synthetic up- and down-trends,
+missing history and closed markets. History comes from Binance klines (crypto) and Tiingo daily bars
+(stocks, free key). None of this guarantees a profit; that's what the leaderboard is for.
 
 ## How it works
 
@@ -38,6 +61,7 @@ flowchart LR
   subgraph app["One container (FastAPI, one worker)"]
     HUB["PriceHub<br/>last prices, 1-min bars"]
     ENG["Limit-order engine"]
+    BOT["Bot engine<br/>21 strategies"]
     API["REST API<br/>auth, orders, portfolio"]
     DB[("SQLite (WAL)<br/>/data")]
   end
@@ -45,6 +69,8 @@ flowchart LR
   FH --> HUB
   HUB -->|"live ticks, 1/s"| ENG
   ENG --> DB
+  BOT -->|"orders via the same Trader"| DB
+  HIST["Binance klines, Tiingo daily bars,<br/>Fear & Greed index"] --> BOT
   API --> DB
   HUB -->|"SSE: changed prices, ≤ 1 msg/s"| B["Browsers (React)"]
   ENG -->|"SSE: 'your order filled'"| B
@@ -80,18 +106,19 @@ flowchart LR
 
 | | |
 |---|---|
-| Tests | 38 backend (pytest), 5 frontend (Vitest) |
+| Tests | 136 backend (pytest), 5 frontend (Vitest) |
 | Container RAM on the VPS | 45 MB of the 256 MB limit (40 live feeds, `docker stats`, 2026-12-05) |
 | Image size | 72 MB (Alpine, arm64) |
 
 Tests cover the trading rules (fees, amount buys, average cost, reservations, overselling), the feed
 parsers, the price hub (stale ticks, coalesced fan-out, minute bars) and the API end to end (sign-up,
-login, market and limit orders, cancel, isolation between users, leaderboard, reset, account deletion).
+login, market and limit orders, cancel, isolation between users, leaderboard, reset, account deletion),
+the indicators, and every bot strategy in four market scenarios plus the bot engine end to end.
 
 ## Run it
 
 Needs Python 3.12 with [uv](https://docs.astral.sh/uv/) and Node 24. No API key needed: without
-`FINNHUB_API_KEY` it runs crypto-only.
+`FINNHUB_API_KEY` it runs crypto-only, and without `TIINGO_API_KEY` the stock bots wait for history.
 
 ```bash
 uv sync
@@ -118,5 +145,5 @@ health check, automatic rollback). On the VPS it listens on `127.0.0.1:8105` beh
 
 ## Licence and data
 
-Code: MIT. Market data: Binance public market data and Finnhub, shown for a game with imaginary
-money. Not investment advice.
+Code: MIT. Market data: Binance public market data, Finnhub and Tiingo; the Crypto Fear & Greed Index
+by alternative.me. Shown for a game with imaginary money. Not investment advice.

@@ -69,6 +69,21 @@ CREATE TABLE IF NOT EXISTS snapshots (
     equity      TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS snapshots_user ON snapshots(user_id, ts);
+-- Trading bots: one row per bot user (see bots/). State is the strategy's own JSON memory.
+CREATE TABLE IF NOT EXISTS bots (
+    user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    key         TEXT NOT NULL UNIQUE,
+    state       TEXT NOT NULL DEFAULT '{}',
+    status      TEXT NOT NULL DEFAULT '',
+    last_run    TEXT
+);
+-- Daily stock/ETF candles (split/dividend-adjusted) from Tiingo, kept so restarts don't refetch.
+CREATE TABLE IF NOT EXISTS daily_bars (
+    symbol      TEXT NOT NULL,
+    d           TEXT NOT NULL,          -- YYYY-MM-DD (New York trading day)
+    o REAL NOT NULL, h REAL NOT NULL, l REAL NOT NULL, c REAL NOT NULL,
+    PRIMARY KEY (symbol, d)
+);
 CREATE TABLE IF NOT EXISTS bars (
     symbol      TEXT NOT NULL,
     t           INTEGER NOT NULL,       -- minute start, unix seconds
@@ -90,6 +105,21 @@ def parse_iso(value: str) -> datetime:
     return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
 
 
+# Columns added after the first release: (table, column, definition).
+_ADDED_COLUMNS = [
+    ("users", "is_bot", "INTEGER NOT NULL DEFAULT 0"),
+    ("trades", "note", "TEXT"),
+    ("orders", "note", "TEXT"),
+]
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    for table, column, definition in _ADDED_COLUMNS:
+        cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if column not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
 class Database:
     def __init__(self, path: Path, snapshot_path: Path | None = None) -> None:
         self.path = path
@@ -99,6 +129,7 @@ class Database:
         try:
             conn.execute("PRAGMA journal_mode = WAL")
             conn.executescript(SCHEMA)
+            _migrate(conn)
         finally:
             conn.close()
 

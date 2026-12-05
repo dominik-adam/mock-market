@@ -1,7 +1,7 @@
 {
   "slug": "mock-market",
   "title": "mock-market",
-  "tagline": "Paper trading at live stock and crypto prices with $100,000 of imaginary money",
+  "tagline": "Paper trading at live stock and crypto prices with $100,000 of imaginary money, against 21 trading bots",
   "status": "live",
   "stack": ["Python", "FastAPI", "SQLite", "SSE", "React", "TypeScript"],
   "demo_url": "https://trade.dominikadam.sk",

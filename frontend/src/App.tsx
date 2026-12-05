@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { money } from "./format";
 import { AssetPage } from "./pages/Asset";
+import { BotPage } from "./pages/Bot";
+import { Bots } from "./pages/Bots";
 import { Leaderboard } from "./pages/Leaderboard";
 import { Login } from "./pages/Login";
 import { Markets } from "./pages/Markets";
@@ -14,6 +16,8 @@ function Route({ path }: { path: string }) {
     return <AssetPage symbol={decodeURIComponent(path.slice(7)).toUpperCase()} />;
   if (path === "/portfolio") return <PortfolioPage />;
   if (path === "/leaderboard") return <Leaderboard />;
+  if (path === "/bots") return <Bots />;
+  if (path.startsWith("/bots/")) return <BotPage botKey={decodeURIComponent(path.slice(6))} />;
   if (path === "/login") return <Login />;
   return (
     <div className="card empty">
@@ -53,7 +57,16 @@ export function App() {
   const { user, setUser, toasts, toast, currency, fx, setCurrency } = useApp();
   const connected = useConnected();
   const nav = (to: string, label: string) => (
-    <Link to={to} className={path === to || (to === "/" && path.startsWith("/asset")) ? "active" : ""}>
+    <Link
+      to={to}
+      className={
+        path === to ||
+        (to === "/" && path.startsWith("/asset")) ||
+        (to === "/bots" && path.startsWith("/bots/"))
+          ? "active"
+          : ""
+      }
+    >
       {label}
     </Link>
   );
@@ -69,6 +82,7 @@ export function App() {
         <nav>
           {nav("/", "Markets")}
           {nav("/portfolio", "Portfolio")}
+          {nav("/bots", "Bots")}
           {nav("/leaderboard", "Leaderboard")}
         </nav>
         <div className="right">

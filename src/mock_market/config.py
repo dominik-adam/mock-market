@@ -25,6 +25,8 @@ class Settings:
     feeds_enabled: bool
     static_dir: Path | None
     snapshot_every_s: int
+    tiingo_api_key: str = ""
+    bots_enabled: bool = True
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -38,4 +40,6 @@ class Settings:
             feeds_enabled=_bool("MM_FEEDS", True),
             static_dir=Path(static) if static else None,
             snapshot_every_s=int(os.environ.get("MM_SNAPSHOT_EVERY_S", "900")),
+            tiingo_api_key=os.environ.get("TIINGO_API_KEY", "").strip(),
+            bots_enabled=_bool("MM_BOTS", True),
         )

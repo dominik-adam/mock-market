@@ -6,7 +6,8 @@ Build brief for coding agents. Read fully before starting.
 
 Paper trading at live prices: visitors sign up (username + password), get **$100,000 of imaginary
 money**, and buy and sell 16 cryptocurrencies, 23 US stocks and 7 ETFs at live market prices, with market and
-limit orders. Wallets persist. Leaderboard, candle charts and a portfolio-value chart.
+limit orders. Wallets persist. Leaderboard, candle charts and a portfolio-value chart, and 21 public
+trading bots with distinct strategies.
 Live at `https://trade.dominikadam.sk` (owner decisions, 2026-12-05).
 
 ## Portfolio rules (shared by every repo)
@@ -69,12 +70,15 @@ its own; integrations with sibling repos are optional and documented.
   live in `src/mock_market/ledger.py` (pure, unit-tested); `trading.py` books them in SQLite with
   `BEGIN IMMEDIATE` transactions.
 - Display currencies (ADR 0002): wallets stay in USD; the browser converts at ECB rates from `/api/fx`.
+- Trading bots (ADR 0003): 21 bot users run by `bots/engine.py`; strategies in `bots/strategies.py` are
+  pure `decide(ctx) -> actions` functions. History: Binance klines and Tiingo daily bars
+  (`TIINGO_API_KEY`, stored in `daily_bars`), via `marketdata.py`.
 - Without `FINNHUB_API_KEY` the app runs crypto-only; with `MM_FEEDS=0` it runs with no network at all
   (tests).
 
 ## Rules
 
-- Never log the Finnhub token (it is a URL query parameter: `httpx` request logging stays at WARNING).
+- Never log the Finnhub or Tiingo token (it is a URL query parameter: `httpx` request logging stays at WARNING).
 - No PII: usernames only, no email. Accounts can be deleted by their owner.
 - Memory limit 256 MB on the VPS; port 8105 (infra `docs/ports.md`).
 - Every change to trading rules comes with a ledger test.

@@ -21,12 +21,15 @@ from pydantic import BaseModel, Field
 
 from .assets import ASSETS, BY_SYMBOL, is_open, us_market_open
 from .auth import COOKIE, SESSION_DAYS, Accounts, AuthError
+from .bots.engine import BotEngine
+from .bots.strategies import BY_KEY as BOTS_BY_KEY
 from .charts import INTERVALS, rollup
 from .config import Settings
 from .db import Database, now
 from .feeds import binance, finnhub
 from .fx import Fx
 from .ledger import TradeError, qstr
+from .marketdata import MarketData
 from .pricehub import PriceHub
 from .ratelimit import SlidingWindow
 from .trading import Trader
@@ -70,6 +73,9 @@ class Services:
         self.client: httpx.AsyncClient | None = None
         self.klines: binance.Klines | None = None
         self.fx = Fx()
+        self.data = MarketData(self.db, settings.tiingo_api_key)
+        self.bots = BotEngine(self.db, self.trader, self.hub, self.data)
+        self.bots.seed()
         self.started = time.time()
 
     async def on_live(self, prices: dict[str, Decimal]) -> None:
@@ -138,6 +144,9 @@ def create_app(settings: Settings | None = None, hub: PriceHub | None = None) ->
                 tasks.append(asyncio.create_task(finnhub.refresh_quotes(svc.hub, svc.client, settings.finnhub_api_key)))
             else:
                 log.warning("FINNHUB_API_KEY not set: stocks have no prices (crypto only)")
+            tasks.append(asyncio.create_task(svc.data.run_tiingo(svc.client)))
+            if settings.bots_enabled:
+                tasks.append(asyncio.create_task(svc.bots.run(svc.client)))
         try:
             yield
         finally:
@@ -354,7 +363,24 @@ def create_app(settings: Settings | None = None, hub: PriceHub | None = None) ->
 
     @app.get("/api/leaderboard")
     def leaderboard() -> dict[str, Any]:
-        return {"leaders": svc.trader.leaderboard()}
+        leaders = []
+        for row in svc.trader.leaderboard():
+            key = svc.bots.key_for(row["username"]) if row["is_bot"] else None
+            bot = svc.bots.meta(BOTS_BY_KEY[key]) if key else None
+            leaders.append({**row, "bot": bot})
+        return {"leaders": leaders}
+
+    # --- bots (public) ---------------------------------------------------------------------------------
+    @app.get("/api/bots")
+    def bots() -> dict[str, Any]:
+        return {"bots": svc.bots.summaries(), "stock_history": svc.data.has_stock_history()}
+
+    @app.get("/api/bots/{key}")
+    def bot(key: str) -> dict[str, Any]:
+        d = svc.bots.detail(key)
+        if d is None:
+            raise HTTPException(404, "No such bot")
+        return d
 
     # --- frontend --------------------------------------------------------------------------------------
     static = settings.static_dir

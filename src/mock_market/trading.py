@@ -77,7 +77,15 @@ class Trader:
         return sum((_d(r["reserved"]) for r in rows), Decimal(0))
 
     # --- booking ------------------------------------------------------------------------------------
-    def _book(self, conn: sqlite3.Connection, user_id: int, symbol: str, fill: Fill, order_id: int | None) -> None:
+    def _book(
+        self,
+        conn: sqlite3.Connection,
+        user_id: int,
+        symbol: str,
+        fill: Fill,
+        order_id: int | None,
+        note: str | None = None,
+    ) -> None:
         cash = self._cash(conn, user_id)
         qty, cost = self._position(conn, user_id, symbol)
         if fill.side == "buy":
@@ -98,8 +106,8 @@ class Trader:
                 (user_id, symbol, ledger.qstr(qty), str(cost)),
             )
         conn.execute(
-            "INSERT INTO trades(user_id, symbol, side, qty, price, fee, total, order_id, ts) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO trades(user_id, symbol, side, qty, price, fee, total, order_id, ts, note) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 user_id,
                 symbol,
@@ -110,13 +118,20 @@ class Trader:
                 str(fill.total),
                 order_id,
                 iso(now()),
+                note,
             ),
         )
         self._board = None
 
     # --- orders -------------------------------------------------------------------------------------
     def market_order(
-        self, user_id: int, symbol: str, side: Side, qty: Decimal | None = None, amount: Decimal | None = None
+        self,
+        user_id: int,
+        symbol: str,
+        side: Side,
+        qty: Decimal | None = None,
+        amount: Decimal | None = None,
+        note: str | None = None,
     ) -> Fill:
         sym = _asset(symbol)
         price = self.price(sym)
@@ -138,11 +153,13 @@ class Trader:
                 free_qty = held - self._reserved_qty(conn, user_id, sym)
                 if fill.qty > free_qty:
                     raise TradeError(f"You can sell at most {free_qty.normalize():f} {sym}")
-            self._book(conn, user_id, sym, fill, None)
+            self._book(conn, user_id, sym, fill, None, note)
             self._snapshot_user(conn, user_id)
         return fill
 
-    def place_limit(self, user_id: int, symbol: str, side: Side, qty: Decimal, limit_price: Decimal) -> int:
+    def place_limit(
+        self, user_id: int, symbol: str, side: Side, qty: Decimal, limit_price: Decimal, note: str | None = None
+    ) -> int:
         sym = _asset(symbol)
         if not limit_price.is_finite() or limit_price <= 0:
             raise TradeError("Limit price must be positive")
@@ -166,8 +183,8 @@ class Trader:
                 if reserved > free_qty:
                     raise TradeError(f"You can sell at most {free_qty.normalize():f} {sym}")
             cur = conn.execute(
-                "INSERT INTO orders(user_id, symbol, side, qty, limit_price, reserved, status, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, 'open', ?)",
+                "INSERT INTO orders(user_id, symbol, side, qty, limit_price, reserved, status, created_at, note) "
+                "VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)",
                 (
                     user_id,
                     sym,
@@ -176,6 +193,7 @@ class Trader:
                     str(limit_price),
                     str(reserved) if side == "buy" else ledger.qstr(reserved),
                     iso(now()),
+                    note,
                 ),
             )
             assert cur.lastrowid is not None
@@ -199,15 +217,15 @@ class Trader:
         marks = ",".join("?" * len(prices))
         with self.db.read() as conn:
             candidates = [
-                (r["id"], r["user_id"], r["symbol"], r["side"], _d(r["qty"]))
+                (r["id"], r["user_id"], r["symbol"], r["side"], _d(r["qty"]), r["note"])
                 for r in conn.execute(
-                    f"SELECT id, user_id, symbol, side, qty, limit_price FROM orders "  # noqa: S608 (placeholders only)
+                    f"SELECT id, user_id, symbol, side, qty, limit_price, note FROM orders "  # noqa: S608 (placeholders only)
                     f"WHERE status = 'open' AND symbol IN ({marks}) ORDER BY id",
                     list(prices),
                 )
                 if ledger.crosses(r["side"], prices[r["symbol"]], _d(r["limit_price"]))
             ]
-        for oid, uid, sym, side, qty in candidates:
+        for oid, uid, sym, side, qty, note in candidates:
             price = prices[sym]
             try:
                 with self.db.write() as conn:
@@ -221,7 +239,7 @@ class Trader:
                         if side == "buy"
                         else ledger.sell_fill(price, self.fee_rate, qty)
                     )
-                    self._book(conn, uid, sym, fill, oid)
+                    self._book(conn, uid, sym, fill, oid, note)
                     self._snapshot_user(conn, uid)
                 filled.append(FilledOrder(oid, uid, sym, fill))
             except TradeError:
@@ -319,7 +337,7 @@ class Trader:
             return [
                 dict(r)
                 for r in conn.execute(
-                    "SELECT t.id, t.symbol, t.side, t.qty, t.price, t.fee, t.total, t.ts, "
+                    "SELECT t.id, t.symbol, t.side, t.qty, t.price, t.fee, t.total, t.ts, t.note, "
                     "CASE WHEN t.order_id IS NULL THEN 'market' ELSE 'limit' END AS type "
                     "FROM trades t WHERE t.user_id = ? ORDER BY t.id DESC LIMIT ?",
                     (user_id, limit),
@@ -348,13 +366,13 @@ class Trader:
         out.append({"ts": iso(now()), "equity": live})
         return out
 
-    def leaderboard(self, ttl_s: float = 60, top: int = 50) -> list[dict[str, Any]]:
+    def leaderboard(self, ttl_s: float = 60, top: int = 100) -> list[dict[str, Any]]:
         if self._board is not None and time.monotonic() - self._board[0] < ttl_s:
             return self._board[1]
         with self.db.read() as conn:
             users = conn.execute(
-                "SELECT u.id, u.username, u.reset_at, COUNT(t.id) AS n FROM users u "
-                "JOIN trades t ON t.user_id = u.id GROUP BY u.id"
+                "SELECT u.id, u.username, u.reset_at, u.is_bot, COUNT(t.id) AS n FROM users u "
+                "LEFT JOIN trades t ON t.user_id = u.id GROUP BY u.id HAVING n > 0 OR u.is_bot = 1"
             ).fetchall()
             rows = []
             for u in users:
@@ -362,6 +380,7 @@ class Trader:
                 rows.append(
                     {
                         "username": u["username"],
+                        "is_bot": bool(u["is_bot"]),
                         "equity": str(eq),
                         "trades": u["n"],
                         "since": u["reset_at"],

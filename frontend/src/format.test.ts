@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { direction, money, parseAmount, pct, price, qty, toDecimal } from "./format";
+import {
+  direction,
+  money,
+  parseAmount,
+  pct,
+  price,
+  qty,
+  setDisplayCurrency,
+  toDecimal,
+  toUsd,
+} from "./format";
 
 describe("format", () => {
   it("formats prices with sensible precision", () => {
@@ -37,5 +47,16 @@ describe("format", () => {
     expect(toDecimal(0.00001234)).toBe("0.00001234");
     expect(toDecimal(1000)).toBe("1000");
     expect(toDecimal(0.1 + 0.2)).toBe("0.3");
+  });
+
+  it("converts to the display currency and back", () => {
+    setDisplayCurrency("EUR", 0.9);
+    expect(money("100")).toBe("€90.00");
+    expect(price("0.1")).toBe("€0.0900");
+    expect(toUsd(90)).toBeCloseTo(100);
+    setDisplayCurrency("CZK", 22.5);
+    expect(money("1000")).toMatch(/^CZK\s22,500\.00$/);
+    setDisplayCurrency("USD", 1);
+    expect(money("100")).toBe("$100.00");
   });
 });

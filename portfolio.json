@@ -9,8 +9,8 @@
   "status_key": "mock-market",
   "headline_metric": {
     "label": "Live assets",
-    "value": "40",
-    "detail": "15 crypto + 25 US stocks, streamed to every browser over one upstream connection each"
+    "value": "46",
+    "detail": "16 crypto, 23 US stocks and 7 ETFs, streamed to every browser over one upstream connection each"
   },
   "order": 5
 }

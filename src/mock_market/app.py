@@ -25,6 +25,7 @@ from .charts import INTERVALS, rollup
 from .config import Settings
 from .db import Database, now
 from .feeds import binance, finnhub
+from .fx import Fx
 from .ledger import TradeError, qstr
 from .pricehub import PriceHub
 from .ratelimit import SlidingWindow
@@ -68,6 +69,7 @@ class Services:
         self.orders_user = SlidingWindow(60, 60)
         self.client: httpx.AsyncClient | None = None
         self.klines: binance.Klines | None = None
+        self.fx = Fx()
         self.started = time.time()
 
     async def on_live(self, prices: dict[str, Decimal]) -> None:
@@ -130,6 +132,7 @@ def create_app(settings: Settings | None = None, hub: PriceHub | None = None) ->
         ]
         if settings.feeds_enabled:
             tasks.append(asyncio.create_task(binance.run_ws(svc.hub)))
+            tasks.append(asyncio.create_task(svc.fx.run(svc.client)))
             if settings.finnhub_api_key:
                 tasks.append(asyncio.create_task(finnhub.run_ws(svc.hub, settings.finnhub_api_key)))
                 tasks.append(asyncio.create_task(finnhub.refresh_quotes(svc.hub, svc.client, settings.finnhub_api_key)))
@@ -204,12 +207,17 @@ def create_app(settings: Settings | None = None, hub: PriceHub | None = None) ->
                     "symbol": a.symbol,
                     "name": a.name,
                     "kind": a.kind,
+                    "etf": a.etf,
                     "open": is_open(a, t),
                     "quote": quotes.get(a.symbol),
                 }
                 for a in ASSETS
             ],
         }
+
+    @app.get("/api/fx")
+    def fx() -> dict[str, Any]:
+        return svc.fx.to_json()
 
     @app.get("/api/stream")
     async def stream(request: Request) -> StreamingResponse:

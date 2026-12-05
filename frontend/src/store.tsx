@@ -8,7 +8,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { api, type AssetsResponse, type Quote } from "./api";
+import { api, type AssetsResponse, type FxRates, type Quote } from "./api";
+import { setDisplayCurrency } from "./format";
 
 /* ---------- live prices (one EventSource for the whole app) ---------- */
 
@@ -102,6 +103,11 @@ interface AppCtx {
   /** Bumped whenever the wallet changes (trade, fill, reset) so pages refetch. */
   walletVersion: number;
   walletChanged: () => void;
+  /** Display currency (wallets stay in USD) and the available rates. */
+  currency: string;
+  rate: number;
+  fx: FxRates | null;
+  setCurrency: (code: string) => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -111,6 +117,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUserState] = useState<string | null | undefined>(undefined);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [walletVersion, setWalletVersion] = useState(0);
+  const [fx, setFx] = useState<FxRates | null>(null);
+  const [currency, setCurrencyState] = useState<string>(() => {
+    try {
+      return localStorage.getItem("mm.currency") ?? "USD";
+    } catch {
+      return "USD";
+    }
+  });
+  const rate = fx?.rates[currency] ?? 1;
+  const shown = fx?.rates[currency] ? currency : "USD";
+  // Set during render so every money/price call in this render already uses the new currency.
+  setDisplayCurrency(shown, rate);
+
+  const setCurrency = useCallback((code: string) => {
+    setCurrencyState(code);
+    try {
+      localStorage.setItem("mm.currency", code);
+    } catch {
+      /* private mode: the choice just isn't remembered */
+    }
+  }, []);
+
+  useEffect(() => {
+    api
+      .fx()
+      .then(setFx)
+      .catch(() => setFx(null));
+  }, []);
 
   const toast = useCallback((text: string, tone: Toast["tone"] = "info") => {
     const id = Date.now() + Math.random();
@@ -155,8 +189,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ catalog, user, setUser, toasts, toast, walletVersion, walletChanged }),
-    [catalog, user, setUser, toasts, toast, walletVersion, walletChanged],
+    () => ({
+      catalog,
+      user,
+      setUser,
+      toasts,
+      toast,
+      walletVersion,
+      walletChanged,
+      currency: shown,
+      rate: shown === "USD" ? 1 : rate,
+      fx,
+      setCurrency,
+    }),
+    [catalog, user, setUser, toasts, toast, walletVersion, walletChanged, shown, rate, fx, setCurrency],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -50,7 +50,7 @@ function EquityPill() {
 
 export function App() {
   const path = usePath();
-  const { user, setUser, toasts, toast } = useApp();
+  const { user, setUser, toasts, toast, currency, fx, setCurrency } = useApp();
   const connected = useConnected();
   const nav = (to: string, label: string) => (
     <Link to={to} className={path === to || (to === "/" && path.startsWith("/asset")) ? "active" : ""}>
@@ -72,6 +72,21 @@ export function App() {
           {nav("/leaderboard", "Leaderboard")}
         </nav>
         <div className="right">
+          {fx && Object.keys(fx.rates).length > 1 && (
+            <select
+              className="currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              aria-label="Display currency"
+              title={`Prices shown in ${currency}. Wallets are kept in USD; rates from the ECB (${fx.date}).`}
+            >
+              {Object.keys(fx.rates).map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          )}
           <span
             className={`live ${connected ? "on" : ""}`}
             title={connected ? "Live prices connected" : "Reconnecting…"}

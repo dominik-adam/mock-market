@@ -1,7 +1,8 @@
 # mock-market
 
 Trade the real market with fake money. Sign up with just a username, get **$100,000 of imaginary
-cash**, and buy or sell 15 cryptocurrencies and 25 US stocks at **live prices**. Use market orders or
+cash**, and buy or sell 16 cryptocurrencies, 23 US stocks and 7 ETFs (S&P 500, Nasdaq-100, Dow, gold…) at
+**live prices**. Use market orders or
 limit orders ("buy BTC if it drops to $40,000"). Your wallet is still there next time, and a
 leaderboard shows who's doing best.
 
@@ -22,14 +23,17 @@ leaderboard shows who's doing best.
   trade history. You can reset to $100,000 or delete the account.
 - **Charts:** candles for 1 m / 15 m / 1 h / 1 d that keep updating live.
 - **Leaderboard:** ranked by return at live prices.
+- **Your currency:** show everything in USD, EUR, CZK, GBP, CHF, PLN, JPY, CAD or AUD at the daily
+  ECB rate. Wallets stay in USD, so switching never changes what you own
+  ([ADR 0002](docs/decisions/0002-display-currencies.md)).
 
 ## How it works
 
 ```mermaid
 flowchart LR
   subgraph up["Upstream (free)"]
-    BN["Binance WebSocket<br/>15 crypto pairs, no key"]
-    FH["Finnhub WebSocket + /quote<br/>25 US stocks, free key"]
+    BN["Binance WebSocket<br/>16 crypto pairs, no key"]
+    FH["Finnhub WebSocket + /quote<br/>23 US stocks + 7 ETFs, free key"]
   end
   subgraph app["One container (FastAPI, one worker)"]
     HUB["PriceHub<br/>last prices, 1-min bars"]
@@ -76,7 +80,7 @@ flowchart LR
 
 | | |
 |---|---|
-| Tests | 35 backend (pytest), 4 frontend (Vitest) |
+| Tests | 38 backend (pytest), 5 frontend (Vitest) |
 | Container RAM on the VPS | 45 MB of the 256 MB limit (40 live feeds, `docker stats`, 2026-12-05) |
 | Image size | 72 MB (Alpine, arm64) |
 

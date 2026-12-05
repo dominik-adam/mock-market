@@ -143,3 +143,9 @@ def test_delete_account(client: TestClient) -> None:
     assert client.delete("/api/account").status_code == 200
     assert client.get("/api/me").json() == {"username": None}
     assert client.post("/api/auth/login", json={"username": "alice", "password": "correct horse"}).status_code == 400
+
+
+def test_fx_defaults_to_usd_only(client: TestClient) -> None:
+    assert client.get("/api/fx").json()["rates"] == {"USD": 1.0}
+    spy = next(a for a in client.get("/api/assets").json()["assets"] if a["symbol"] == "SPY")
+    assert spy["etf"] is True

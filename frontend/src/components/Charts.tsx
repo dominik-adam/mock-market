@@ -9,7 +9,7 @@ import {
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import { api, type Candle } from "../api";
-import { useQuote } from "../store";
+import { useApp, useQuote } from "../store";
 
 const UP = "#16a34a";
 const DOWN = "#e11d48";
@@ -50,6 +50,7 @@ export function PriceChart({ symbol, interval }: { symbol: string; interval: str
   const [state, setState] = useState<"loading" | "ok" | "empty" | "error">("loading");
   const [source, setSource] = useState("");
   const quote = useQuote(symbol);
+  const { rate } = useApp(); // candles come in USD; show them in the display currency
 
   useEffect(() => {
     if (!el.current) return;
@@ -67,10 +68,12 @@ export function PriceChart({ symbol, interval }: { symbol: string; interval: str
     setState("loading");
     api
       .candles(symbol, interval)
-      .then(({ candles, source }) => {
+      .then(({ candles: raw, source }) => {
+        let candles = raw;
         if (!alive) return;
         setSource(source);
         if (candles.length === 0) return setState("empty");
+        candles = candles.map(([t, o, h, l, c]) => [t, o * rate, h * rate, l * rate, c * rate]);
         const ref = candles[candles.length - 1]![4];
         s.applyOptions({ priceFormat: { type: "price", ...precisionFor(ref) } });
         s.setData(
@@ -86,14 +89,14 @@ export function PriceChart({ symbol, interval }: { symbol: string; interval: str
       series.current = null;
       chart.remove();
     };
-  }, [symbol, interval]);
+  }, [symbol, interval, rate]);
 
   // Live: extend the last candle (or start a new one) with each streamed price.
   useEffect(() => {
     const s = series.current;
     const prev = last.current;
     if (!s || !prev || !quote) return;
-    const p = Number(quote.p);
+    const p = Number(quote.p) * rate;
     const step = SECONDS[interval] ?? 60;
     const bucket = Math.floor(quote.ts / step) * step;
     if (bucket < prev[0]) return;
@@ -109,7 +112,7 @@ export function PriceChart({ symbol, interval }: { symbol: string; interval: str
       low: next[3],
       close: next[4],
     });
-  }, [quote, interval]);
+  }, [quote, interval, rate]);
 
   return (
     <div className="chart-wrap">
@@ -129,6 +132,7 @@ export function PriceChart({ symbol, interval }: { symbol: string; interval: str
 }
 
 export function EquityChart({ points, start }: { points: { ts: string; equity: string }[]; start: number }) {
+  const { rate } = useApp();
   const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!el.current || points.length === 0) return;
@@ -139,6 +143,7 @@ export function EquityChart({ points, start }: { points: { ts: string; equity: s
     });
     const lastEq = Number(points[points.length - 1]!.equity);
     const up = lastEq >= start;
+    const startShown = start * rate;
     const color = up ? UP : DOWN;
     const s = chart.addSeries(AreaSeries, {
       lineColor: color,
@@ -149,10 +154,10 @@ export function EquityChart({ points, start }: { points: { ts: string; equity: s
     });
     // One point per second at most (the chart requires strictly increasing times).
     const seen = new Map<number, number>();
-    for (const p of points) seen.set(Math.floor(Date.parse(p.ts) / 1000), Number(p.equity));
+    for (const p of points) seen.set(Math.floor(Date.parse(p.ts) / 1000), Number(p.equity) * rate);
     s.setData([...seen.entries()].map(([t, v]) => ({ time: t as UTCTimestamp, value: v })));
     s.createPriceLine({
-      price: start,
+      price: startShown,
       color: "rgba(127,127,127,0.6)",
       lineStyle: 2,
       lineWidth: 1,
@@ -160,7 +165,7 @@ export function EquityChart({ points, start }: { points: { ts: string; equity: s
     });
     chart.timeScale().fitContent();
     return () => chart.remove();
-  }, [points, start]);
+  }, [points, start, rate]);
   return (
     <div className="chart-wrap small">
       <div ref={el} className="chart" />

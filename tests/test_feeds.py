@@ -87,3 +87,23 @@ def test_stock_ticks_become_minute_bars(tmp_path: Path) -> None:
     h2 = PriceHub(h.db)
     h2.seed_from_db()
     assert h2.price("AAPL") == D("11")
+
+
+def test_parse_fx_rates() -> None:
+    from mock_market.fx import parse_rates
+
+    body = {"base": "USD", "date": "2026-12-04", "rates": {"EUR": 0.92584, "CZK": 22.589, "XXX": 1, "GBP": -1}}
+    assert parse_rates(body) == ("2026-12-04", {"EUR": 0.92584, "CZK": 22.589})
+    try:
+        parse_rates({"base": "EUR", "rates": {}})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("non-USD base accepted")
+
+
+def test_universe_has_xlm_and_etfs() -> None:
+    from mock_market.assets import BY_SYMBOL
+
+    assert BY_SYMBOL["XLM"].kind == "crypto"
+    assert all(BY_SYMBOL[s].etf and BY_SYMBOL[s].kind == "stock" for s in ["SPY", "VOO", "QQQ"])

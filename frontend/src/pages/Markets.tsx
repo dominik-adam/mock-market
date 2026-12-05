@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
-import type { Kind } from "../api";
+import type { Asset, Kind } from "../api";
 import { AssetIcon, Change, Flash, Spinner } from "../components/Bits";
 import { price } from "../format";
 import { navigate, useApp, useQuotes } from "../store";
 
-type Filter = "all" | Kind;
+type Filter = "all" | Kind | "etf";
+
+const kindOf = (a: Asset): Kind | "etf" => (a.etf ? "etf" : a.kind);
 
 export function Markets() {
   const { catalog, user } = useApp();
@@ -12,11 +14,12 @@ export function Markets() {
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
 
+  const count = (k: Kind | "etf") => (catalog ? catalog.assets.filter((a) => kindOf(a) === k).length : "…");
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return (catalog?.assets ?? []).filter(
       (a) =>
-        (filter === "all" || a.kind === filter) &&
+        (filter === "all" || kindOf(a) === filter) &&
         (!needle || a.symbol.toLowerCase().includes(needle) || a.name.toLowerCase().includes(needle)),
     );
   }, [catalog, filter, q]);
@@ -28,10 +31,10 @@ export function Markets() {
           Trade the real market <span className="grad">with fake money</span>
         </h1>
         <p>
-          Live prices for {catalog ? catalog.assets.filter((a) => a.kind === "crypto").length : "15"}{" "}
-          cryptocurrencies and {catalog ? catalog.assets.filter((a) => a.kind === "stock").length : "25"} US
-          stocks. Sign up, get ${Number(catalog?.starting_cash ?? 100000).toLocaleString("en-US")} of
-          imaginary cash, and see how you'd do.
+          Live prices for {count("crypto")} cryptocurrencies, {count("stock")} US stocks and {count("etf")}{" "}
+          ETFs like the S&amp;P 500. Sign up, get $
+          {Number(catalog?.starting_cash ?? 100000).toLocaleString("en-US")} of imaginary cash, and see how
+          you'd do.
         </p>
         {user === null && (
           <button className="btn" onClick={() => navigate("/login?signup=1")}>
@@ -42,9 +45,9 @@ export function Markets() {
 
       <div className="toolbar">
         <div className="seg" role="tablist">
-          {(["all", "crypto", "stock"] as const).map((f) => (
+          {(["all", "crypto", "stock", "etf"] as const).map((f) => (
             <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
-              {f === "all" ? "All" : f === "crypto" ? "Crypto" : "Stocks"}
+              {f === "all" ? "All" : f === "crypto" ? "Crypto" : f === "stock" ? "Stocks" : "ETFs"}
             </button>
           ))}
         </div>
@@ -78,7 +81,7 @@ export function Markets() {
               <tr>
                 <th>Asset</th>
                 <th className="num">Price</th>
-                <th className="num">{filter === "stock" ? "Day" : "24 h / day"}</th>
+                <th className="num">{filter === "stock" || filter === "etf" ? "Day" : "24 h / day"}</th>
               </tr>
             </thead>
             <tbody>
@@ -95,6 +98,7 @@ export function Markets() {
                           </a>
                           <div className="muted small">
                             {a.name}
+                            {a.etf && <span className="tag">ETF</span>}
                             {a.kind === "stock" && !a.open && <span className="tag">closed</span>}
                           </div>
                         </div>

@@ -1,26 +1,65 @@
-const usd2 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+/**
+ * Display currency. Wallets and the API are always in USD; every amount shown goes through
+ * `money`/`price`, which convert at `rate` (units of `code` per 1 USD).
+ */
+const display = { code: "USD", rate: 1 };
+const moneyFmt = new Map<string, Intl.NumberFormat>();
 
-/** Dollars with cents: $1,234.56 */
-export function money(v: string | number): string {
-  const n = typeof v === "string" ? Number(v) : v;
-  return Number.isFinite(n) ? usd2.format(n) : "—";
+export function setDisplayCurrency(code: string, rate: number): void {
+  display.code = code;
+  display.rate = Number.isFinite(rate) && rate > 0 ? rate : 1;
 }
 
-/** A price with as many decimals as it needs: $64,123.45, $1.2345, $0.00001234. */
+export function displayCurrency(): { code: string; rate: number } {
+  return { ...display };
+}
+
+/** USD -> display currency. */
+export function fromUsd(n: number): number {
+  return n * display.rate;
+}
+
+/** Display currency -> USD (for amounts the user types). */
+export function toUsd(n: number): number {
+  return n / display.rate;
+}
+
+function num(v: string | number): number {
+  return typeof v === "string" ? Number(v) : v;
+}
+
+/** A USD amount in the display currency with its usual decimals: $1,234.56, €1,143.04, CZK 27,888.30. */
+export function money(v: string | number): string {
+  const n = num(v);
+  if (!Number.isFinite(n)) return "—";
+  let f = moneyFmt.get(display.code);
+  if (!f) {
+    f = new Intl.NumberFormat("en-US", { style: "currency", currency: display.code });
+    moneyFmt.set(display.code, f);
+  }
+  return f.format(fromUsd(n));
+}
+
+/** A USD price in the display currency, with as many decimals as it needs: $64,123.45, $0.00001234. */
 export function price(v: string | number | null | undefined): string {
   if (v === null || v === undefined) return "—";
-  const n = typeof v === "string" ? Number(v) : v;
-  if (!Number.isFinite(n)) return "—";
+  const n0 = num(v);
+  if (!Number.isFinite(n0)) return "—";
+  const n = fromUsd(n0);
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: display.code,
+    ...priceDigits(n),
+  }).format(n);
+}
+
+/** Fraction digits for a price of size n. */
+export function priceDigits(n: number): { minimumFractionDigits: number; maximumFractionDigits: number } {
   const abs = Math.abs(n);
   let digits = 2;
   if (abs > 0 && abs < 1) digits = Math.min(10, Math.max(4, 3 - Math.floor(Math.log10(abs))));
   else if (abs < 10) digits = 4;
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: abs >= 10 ? 2 : Math.min(digits, 4),
-    maximumFractionDigits: digits,
-  }).format(n);
+  return { minimumFractionDigits: abs >= 10 ? 2 : Math.min(digits, 4), maximumFractionDigits: digits };
 }
 
 export function pct(v: number | null | undefined, signed = true): string {

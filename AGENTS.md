@@ -5,7 +5,7 @@ Build brief for coding agents. Read fully before starting.
 ## Goal
 
 Paper trading at live prices: visitors sign up (username + password), get **$100,000 of imaginary
-money**, and buy and sell 15 cryptocurrencies and 25 US stocks at live market prices, with market and
+money**, and buy and sell 16 cryptocurrencies, 23 US stocks and 7 ETFs at live market prices, with market and
 limit orders. Wallets persist. Leaderboard, candle charts and a portfolio-value chart.
 Live at `https://trade.dominikadam.sk` (owner decisions, 2026-12-05).
 
@@ -68,6 +68,7 @@ its own; integrations with sibling repos are optional and documented.
 - Money is `Decimal`, stored as TEXT, cents for cash and 8 decimals for quantities. All trading rules
   live in `src/mock_market/ledger.py` (pure, unit-tested); `trading.py` books them in SQLite with
   `BEGIN IMMEDIATE` transactions.
+- Display currencies (ADR 0002): wallets stay in USD; the browser converts at ECB rates from `/api/fx`.
 - Without `FINNHUB_API_KEY` the app runs crypto-only; with `MM_FEEDS=0` it runs with no network at all
   (tests).
 

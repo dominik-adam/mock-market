@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type Portfolio } from "../api";
 import { AssetIcon, Change, Flash } from "../components/Bits";
 import { INTERVALS, PriceChart } from "../components/Charts";
-import { money, parseAmount, pct, price, qty as fmtQty, toDecimal } from "../format";
+import { fromUsd, money, parseAmount, pct, price, qty as fmtQty, toDecimal, toUsd } from "../format";
 import { Link, navigate, useApp, useQuote } from "../store";
 
 type Side = "buy" | "sell";
@@ -10,7 +10,7 @@ type OrderType = "market" | "limit";
 type Unit = "usd" | "units";
 
 function TradePanel({ symbol, portfolio }: { symbol: string; portfolio: Portfolio | null }) {
-  const { user, toast, walletChanged, catalog } = useApp();
+  const { user, toast, walletChanged, catalog, currency } = useApp();
   const quote = useQuote(symbol);
   const [side, setSide] = useState<Side>("buy");
   const [type, setType] = useState<OrderType>("market");
@@ -25,8 +25,11 @@ function TradePanel({ symbol, portfolio }: { symbol: string; portfolio: Portfoli
   const freeQty = pos ? Number(pos.qty) - Number(pos.reserved) : 0;
   const freeCash = portfolio ? Number(portfolio.available_cash) : 0;
   const effUnit: Unit = type === "limit" ? "units" : unit;
-  const n = parseAmount(value);
-  const lp = type === "limit" ? parseAmount(limit) : p;
+  // Cash amounts and limit prices are typed in the display currency; everything below is USD.
+  const typed = parseAmount(value);
+  const n = typed !== null && effUnit === "usd" ? toUsd(typed) : typed;
+  const typedLimit = parseAmount(limit);
+  const lp = type === "limit" ? (typedLimit === null ? null : toUsd(typedLimit)) : p;
 
   // Estimate of what the order does, for the summary line.
   let estQty: number | null = null;
@@ -38,13 +41,13 @@ function TradePanel({ symbol, portfolio }: { symbol: string; portfolio: Portfoli
   }
 
   useEffect(() => {
-    if (type === "limit" && p !== null && limit === "") setLimit(String(p));
+    if (type === "limit" && p !== null && limit === "") setLimit(String(Number(fromUsd(p).toPrecision(8))));
   }, [type, p, limit]);
 
   useEffect(() => {
     setValue("");
     setLimit("");
-  }, [symbol]);
+  }, [symbol, currency]);
 
   if (!user) {
     return (
@@ -66,7 +69,7 @@ function TradePanel({ symbol, portfolio }: { symbol: string; portfolio: Portfoli
       setUnit("usd");
       if (type === "limit" && lp)
         setValue(toDecimal(Math.floor(((freeCash * f) / (lp * (1 + fee))) * 1e8) / 1e8));
-      else setValue((Math.floor(freeCash * f * 100) / 100).toFixed(2));
+      else setValue((Math.floor(fromUsd(freeCash) * f * 100) / 100).toFixed(2));
     } else {
       setUnit("units");
       setValue(toDecimal(Math.floor(freeQty * f * 1e8) / 1e8));
@@ -124,14 +127,16 @@ function TradePanel({ symbol, portfolio }: { symbol: string; portfolio: Portfoli
 
       {type === "limit" && (
         <label className="field">
-          <span>{side === "buy" ? "Buy when price drops to" : "Sell when price rises to"} (USD)</span>
+          <span>
+            {side === "buy" ? "Buy when price drops to" : "Sell when price rises to"} ({currency})
+          </span>
           <input inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} />
         </label>
       )}
 
       <label className="field">
         <span>
-          {effUnit === "usd" ? "Amount (USD)" : `Quantity (${symbol})`}
+          {effUnit === "usd" ? `Amount (${currency})` : `Quantity (${symbol})`}
           {type === "market" && (
             <button
               type="button"
@@ -141,7 +146,7 @@ function TradePanel({ symbol, portfolio }: { symbol: string; portfolio: Portfoli
                 setValue("");
               }}
             >
-              switch to {unit === "usd" ? symbol : "USD"}
+              switch to {unit === "usd" ? symbol : currency}
             </button>
           )}
         </span>
@@ -189,6 +194,11 @@ function TradePanel({ symbol, portfolio }: { symbol: string; portfolio: Portfoli
             ? "Waiting for a price…"
             : `${type === "limit" ? "Place limit " : ""}${side === "buy" ? "Buy" : "Sell"} ${symbol}`}
       </button>
+      {currency !== "USD" && (
+        <p className="small muted">
+          Your wallet is kept in US dollars. Amounts in {currency} are converted at the daily ECB rate.
+        </p>
+      )}
       {type === "limit" && (
         <p className="small muted">
           The order waits until the live price reaches your limit, then fills at the live price. The{" "}

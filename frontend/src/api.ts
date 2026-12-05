@@ -11,6 +11,7 @@ export interface Asset {
   symbol: string;
   name: string;
   kind: Kind;
+  etf: boolean;
   open: boolean;
   quote: Quote | null;
 }
@@ -90,6 +91,12 @@ export interface Leader {
   since: string;
 }
 
+export interface FxRates {
+  base: "USD";
+  date: string;
+  rates: Record<string, number>;
+}
+
 export type Candle = [number, number, number, number, number];
 
 export interface OrderRequest {
@@ -136,6 +143,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   assets: () => request<AssetsResponse>("GET", "/api/assets"),
+  fx: () => request<FxRates>("GET", "/api/fx"),
   me: () => request<{ username: string | null }>("GET", "/api/me"),
   signup: (username: string, password: string) =>
     request<{ username: string }>("POST", "/api/auth/signup", { username, password }),

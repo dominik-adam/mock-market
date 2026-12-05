@@ -15,6 +15,7 @@ class Asset:
     symbol: str
     name: str
     kind: Kind
+    etf: bool = False
 
     @property
     def upstream(self) -> str:
@@ -46,8 +47,17 @@ _STOCKS = [
     ("MCD", "McDonald's"),
     ("NKE", "Nike"),
     ("DIS", "Disney"),
-    ("SPY", "S&P 500 ETF"),
-    ("QQQ", "Nasdaq-100 ETF"),
+]
+
+# Exchange-traded funds trade like stocks (same feed, same market hours).
+_ETFS = [
+    ("SPY", "SPDR S&P 500 ETF"),
+    ("VOO", "Vanguard S&P 500 ETF"),
+    ("QQQ", "Invesco Nasdaq-100 ETF"),
+    ("VTI", "Vanguard Total US Market ETF"),
+    ("DIA", "SPDR Dow Jones ETF"),
+    ("IWM", "iShares Russell 2000 ETF"),
+    ("GLD", "SPDR Gold Shares"),
 ]
 
 _CRYPTO = [
@@ -66,10 +76,13 @@ _CRYPTO = [
     ("NEAR", "NEAR Protocol"),
     ("UNI", "Uniswap"),
     ("SHIB", "Shiba Inu"),
+    ("XLM", "Stellar"),
 ]
 
 ASSETS: tuple[Asset, ...] = tuple(
-    [Asset(s, n, "crypto") for s, n in _CRYPTO] + [Asset(s, n, "stock") for s, n in _STOCKS]
+    [Asset(s, n, "crypto") for s, n in _CRYPTO]
+    + [Asset(s, n, "stock") for s, n in _STOCKS]
+    + [Asset(s, n, "stock", etf=True) for s, n in _ETFS]
 )
 BY_SYMBOL: dict[str, Asset] = {a.symbol: a for a in ASSETS}
 CRYPTO = tuple(a for a in ASSETS if a.kind == "crypto")
